@@ -291,10 +291,26 @@ export function HeroShaderCanvas({
       return true;
     };
 
+    // Software WebGL renderers (such as SwiftShader in CI) execute the animated
+    // full-screen shader on the CPU and can block the main thread for seconds.
+    // Keep the same visual treatment with the CSS fallback on those devices.
+    let softwareRenderer = false;
+    if (gl) {
+      try {
+        const rendererInfo = gl.getExtension("WEBGL_debug_renderer_info");
+        const rendererName = rendererInfo
+          ? String(gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL))
+          : String(gl.getParameter(gl.RENDERER));
+        softwareRenderer = /swiftshader|llvmpipe|softpipe|software renderer/i.test(rendererName);
+      } catch {
+        softwareRenderer = false;
+      }
+    }
+
     let ctx2d: CanvasRenderingContext2D | null = null;
     let activeBackend: "webgl" | "canvas2d" | "css" = "css";
 
-    if (gl && initWebGL(gl)) {
+    if (gl && !softwareRenderer && initWebGL(gl)) {
       activeBackend = "webgl";
     } else {
       gl = null;
