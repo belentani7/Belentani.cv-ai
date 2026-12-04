@@ -3,4 +3,4 @@ Allow: /
 Disallow: /api/
 Disallow: /manos-abiertas/
 
-Sitemap: https://belentani-cv-ai.vercel.app/sitemap.xml
+Sitemap: https://belentanicv-ai.vercel.app/sitemap.xml

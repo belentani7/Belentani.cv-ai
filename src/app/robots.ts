@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://belentani-cv-ai.vercel.app";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://belentanicv-ai.vercel.app";
 
 /** Keep private workflows and machine endpoints out of search indexes. */
 export default function robots(): MetadataRoute.Robots {
