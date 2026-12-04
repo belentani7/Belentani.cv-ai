@@ -104,7 +104,7 @@ export default function Home() {
           <div>
             <p className="mb-7 inline-flex items-center gap-3 rounded-full border border-[#d4af37]/30 bg-[#05030a]/70 px-4 py-1.5 text-[11px] font-medium uppercase tracking-[0.24em] text-zinc-200">
               <span aria-hidden="true" className="size-2 rounded-full bg-[#4de8e0]" />
-              Estudio documental privado
+              Estudio documental privado · Ingeniería de Producto Independiente 2026
             </p>
             <h1 className="max-w-3xl text-5xl font-semibold leading-[1.06] tracking-[-0.035em] sm:text-6xl xl:text-7xl">
               Tu trayectoria.{" "}
@@ -135,7 +135,7 @@ export default function Home() {
             </div>
             <p className="mt-7 flex max-w-[65ch] items-center gap-2 text-xs leading-6 text-zinc-300">
               <ShieldCheck size={15} className="shrink-0 text-[#4de8e0]" aria-hidden="true" />
-              Sin registro obligatorio. Tu borrador se guarda únicamente en este navegador; exporta tu copia JSON o PDF cuando termines.
+              Sin registro obligatorio. Cumplimiento RGPD (Art. 5, 17 y 20) con almacenamiento local y soporte de exportación cifrada AES-256-GCM.
             </p>
           </div>
 
@@ -258,10 +258,10 @@ export default function Home() {
       <footer className="border-t border-white/10 px-6 py-8 sm:px-10">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
           <span className="text-xs font-medium tracking-[0.2em] text-zinc-300">
-            BELENTANI · CV STUDIO
+            BELENTANI · CV STUDIO · INGENIERÍA DE PRODUCTO INDEPENDIENTE (2026)
           </span>
           <p className="max-w-[68ch] text-xs leading-6 text-zinc-300">
-            Herramientas para presentar tu experiencia con rigor. No se inventa experiencia, no se venden CV cerrados ni se garantizan ofertas de empleo.
+            Arquitectura local-first con cumplimiento RGPD y cifrado autenticado AES-256-GCM. Contacto: belentani7studio@proton.com. No se inventa experiencia ni se garantizan ofertas de empleo.
           </p>
         </div>
       </footer>
