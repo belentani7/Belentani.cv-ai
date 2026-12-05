@@ -9,7 +9,7 @@
     "start": "next start -H 0.0.0.0 -p 3000",
     "lint": "eslint .",
     "test": "jest",
-    "test:gates": "node --test tests/next-security-headers.test.mjs tests/security-release-audit.test.mjs scripts/check-cv-identity.mjs",
+    "test:gates": "node --test tests/next-security-headers.test.mjs tests/security-release-audit.test.mjs scripts/check-cv-identity.mjs tests/public-cv-origin.test.mjs",
     "test:e2e": "node --test tests/e2e-happy-path.test.mjs",
     "audit:repo": "node scripts/forge-audit.mjs",
     "audit:web": "node scripts/a11y-perf-audit.mjs",
@@ -100,7 +100,7 @@
       "@prisma/config>deepmerge-ts": "8.0.0"
     }
   },
-  "homepage": "https://belentani-cv-ai.vercel.app",
+  "homepage": "https://belentanicv-ai.vercel.app",
   "license": "MIT",
   "engines": {
     "node": ">=22.23.4"

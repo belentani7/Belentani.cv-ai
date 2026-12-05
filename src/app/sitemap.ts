@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://belentani-cv-ai.vercel.app";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://belentanicv-ai.vercel.app";
 const LAST_VERIFIED = "2026-11-25";
 
 export default function sitemap(): MetadataRoute.Sitemap {

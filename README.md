@@ -2,6 +2,8 @@
 
 > Tu trayectoria, bien contada.
 
+[Editor público](https://belentanicv-ai.vercel.app/cv) · [Lista previa al envío](https://belentanicv-ai.vercel.app/cv/preparar). La edición local no requiere la base de datos. El endpoint de disponibilidad del backend requiere `DATABASE_URL` en el alojamiento; no publiques el valor.
+
 Herramienta web para crear currículums, adaptar candidaturas por oferta de empleo con diagnóstico honesto de legibilidad ATS, preparar cartas de presentación y exportar documentos listos para imprimir o conservar en formato portable. Este repositorio conserva una experiencia histórica de Manos Abiertas en `/manos-abiertas` (ruta no indexada) para evitar pérdida de trabajo mientras se completa su separación.
 
 ## Qué funciona en el código
