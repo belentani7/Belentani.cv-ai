@@ -43,14 +43,33 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 1000;
+  padding: 0.75rem 1rem;
+  background: #000;
+  color: #fff;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: 0;
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+</style>
 </head>
 <body>
+<a class="skip-link" href="#main">Saltar al contenido</a>
 <header>
   <p class="kicker">estudio de CV con IA</p>
   <h1>Belentani CV Studio</h1>
   <p class="lead">Un artefacto editorial que respeta al lector: dato con fuente, voz con autoría, límite declarado.</p>
 </header>
-<main>
+<main id="main">
   <section aria-labelledby="mods">
     <h2 id="mods">Módulos que la promesa exige</h2>
     <div class="grid">
@@ -81,6 +100,7 @@
       <article class="card"><h3>Tono</h3><p>humano, contenido</p></article>
     </div>
   </section>
+<nav aria-label="Navegación"><a href="/">Volver al inicio</a></nav>
 </main>
 <footer>Prototipo generado por repo-forge. Sin dependencias, sin analítica, sin cookies.</footer>
 </body>

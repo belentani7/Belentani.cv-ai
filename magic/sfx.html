@@ -31,9 +31,28 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 1000;
+  padding: 0.75rem 1rem;
+  background: #000;
+  color: #fff;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: 0;
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+</style>
 </head>
 <body>
-<main>
+<a class="skip-link" href="#main">Skip to content</a>
+<main id="main">
 
 <div class="box">
   <h1>SOUND FORGE</h1>
@@ -79,6 +98,7 @@ const sfx = {
 };
 document.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ ac(); sfx[b.dataset.s](); }));
 </script>
+<nav aria-label="Navigation"><a href="/">Back to home</a></nav>
 </main>
 <footer><p>© 2026 Belentani CV Studio · Parte del ecosistema Belentani</p></footer>
 <!-- page-fix:1 -->

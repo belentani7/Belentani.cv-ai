@@ -59,12 +59,18 @@ export function DocumentTemplates() {
   function printContent() {
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
-    printWindow.document.write(`
-      <html><head><title>${selectedTemplate?.title}</title>
-      <style>body{font-family:Georgia,serif;max-width:800px;margin:40px auto;padding:20px;line-height:1.6;white-space:pre-wrap;}</style>
-      </head><body>${editedContent.replace(/\n/g, '<br>')}</body></html>
-    `);
-    printWindow.document.close();
+    const printDocument = printWindow.document;
+    printDocument.title = selectedTemplate?.title || 'Plantilla';
+    const style = printDocument.createElement('style');
+    style.textContent =
+      'body{font-family:Georgia,serif;max-width:800px;margin:40px auto;padding:20px;line-height:1.6;white-space:pre-wrap;}pre{font-family:inherit;margin:0;white-space:pre-wrap;}';
+    const head = printDocument.head || printDocument.documentElement;
+    head.appendChild(style);
+    const body = printDocument.body || printDocument.documentElement.appendChild(printDocument.createElement('body'));
+    const pre = printDocument.createElement('pre');
+    pre.textContent = editedContent;
+    body.replaceChildren(pre);
+    printDocument.close();
     printWindow.print();
   }
 

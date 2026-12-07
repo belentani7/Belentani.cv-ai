@@ -19,9 +19,28 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 1000;
+  padding: 0.75rem 1rem;
+  background: #000;
+  color: #fff;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: 0;
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+</style>
 </head>
 <body>
-<main>
+<a class="skip-link" href="#main">Saltar al contenido</a>
+<main id="main">
   <h1>Accesibilidad</h1>
   <p>Objetivo: <strong>WCAG 2.2 nivel AA</strong> en las páginas públicas.</p>
   <h2>Qué está garantizado</h2>
@@ -35,7 +54,7 @@
   <p><code>python scripts/doctor.py</code> revisa las reglas ACC-* y WEB-* sobre el árbol real.</p>
   <h2>Contacto</h2>
   <p>Si encuentras una barrera, abre un issue con la página y el lector de pantalla usado.</p>
-  <p><a href="/">Volver al inicio</a></p>
+  <nav aria-label="Navegación"><p><a href="/">Volver al inicio</a></p></nav>
 
 <section class="webgl-lab" data-webgl-lab>
   <h2>Laboratorio WebGL</h2>
