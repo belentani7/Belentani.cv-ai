@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useId } from 'react';
 import dynamic from 'next/dynamic';
 import {
   FileText,
@@ -102,6 +102,7 @@ export interface CVSectionProps {
 
 export function CVSection({ headingAs = 'h1' }: CVSectionProps) {
   const fileInput = useRef<HTMLInputElement>(null);
+  const previewId = useId();
   const [importing, setImporting] = useState(false);
   const { language } = useAppStore();
   const t = getTranslation(language);
@@ -337,7 +338,9 @@ export function CVSection({ headingAs = 'h1' }: CVSectionProps) {
   }
 
   return (
-    <div className="container mx-auto max-w-7xl px-4 py-8 print:py-0 print:px-0">
+    <Tabs value={activeTool} activationMode="manual" onValueChange={(value) => {
+      if (value === 'cv' || value === 'ats' || value === 'letter') setActiveTool(value);
+    }} className="container mx-auto block min-w-0 max-w-7xl px-2 py-8 sm:px-4 print:py-0 print:px-0">
       <div className="text-center mb-6 print:hidden">
         <Badge variant="secondary" className="mb-2 gap-1.5">
           <Sparkles className="h-3 w-3" aria-hidden="true" /> Estudio local + IA opcional
@@ -346,59 +349,27 @@ export function CVSection({ headingAs = 'h1' }: CVSectionProps) {
         <p className="text-muted-foreground max-w-2xl mx-auto text-sm md:text-base">{t.cv_subtitle}</p>
 
         {/* Tool toggle: CV vs Offer/ATS Adapter vs Cover Letter */}
-        <div role="tablist" aria-label="Herramientas del estudio" className="inline-flex flex-wrap justify-center p-1 bg-muted rounded-xl mt-4 gap-1">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTool === 'cv'}
-            onClick={() => setActiveTool('cv')}
-            className={cn(
-              'min-h-11 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5',
-              activeTool === 'cv' ? 'bg-card shadow-sm text-primary' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-            Currículum
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTool === 'ats'}
-            onClick={() => setActiveTool('ats')}
-            className={cn(
-              'min-h-11 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5',
-              activeTool === 'ats' ? 'bg-card shadow-sm text-primary' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <Target className="h-3.5 w-3.5" aria-hidden="true" />
-            Adaptar a oferta · ATS
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTool === 'letter'}
-            onClick={() => setActiveTool('letter')}
-            className={cn(
-              'min-h-11 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5',
-              activeTool === 'letter' ? 'bg-card shadow-sm text-primary' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-            Carta de presentación
-          </button>
-        </div>
+        <TabsList aria-label="Herramientas del estudio" className="mt-4 grid h-auto w-full max-w-2xl grid-cols-1 gap-1 p-1 sm:grid-cols-3">
+          <TabsTrigger value="cv" className="h-auto min-h-11 whitespace-normal px-3 py-2 data-[state=active]:text-primary">
+            <FileText className="h-4 w-4" aria-hidden="true" /> Currículum
+          </TabsTrigger>
+          <TabsTrigger value="ats" className="h-auto min-h-11 whitespace-normal px-3 py-2 data-[state=active]:text-primary">
+            <Target className="h-4 w-4" aria-hidden="true" /> Adaptar a oferta · ATS
+          </TabsTrigger>
+          <TabsTrigger value="letter" className="h-auto min-h-11 whitespace-normal px-3 py-2 data-[state=active]:text-primary">
+            <Mail className="h-4 w-4" aria-hidden="true" /> Carta de presentación
+          </TabsTrigger>
+        </TabsList>
       </div>
 
       {/* Cover Letter Builder */}
-      {activeTool === 'letter' && (
-        <div className="max-w-3xl mx-auto">
-          <CoverLetterBuilder />
-        </div>
-      )}
+      <TabsContent value="letter" className="mx-auto max-w-3xl min-w-0">
+        <CoverLetterBuilder />
+      </TabsContent>
 
       {/* Job Offer Adaptation & ATS Inspector */}
-      {activeTool === 'ats' && (
-        <div className="grid lg:grid-cols-2 gap-6">
+      <TabsContent value="ats">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <CvOfferAdapter
             draft={currentDraft}
             onAddRealSkill={(skill) => {
@@ -425,32 +396,32 @@ export function CVSection({ headingAs = 'h1' }: CVSectionProps) {
             />
           </div>
         </div>
-      )}
+      </TabsContent>
 
       {/* CV Builder */}
-      {activeTool === 'cv' && (
-        <div className="grid lg:grid-cols-2 gap-6 print:grid-cols-1 print:gap-0">
+      <TabsContent value="cv">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] print:grid-cols-1 print:gap-0">
           {/* EDITOR */}
-          <div className="space-y-4 print:hidden">
+          <div className="min-w-0 space-y-4 print:hidden">
             <Tabs defaultValue="personal">
-              <TabsList className="grid grid-cols-5 w-full h-auto">
-                <TabsTrigger value="personal" className="min-h-11 flex-col gap-0.5 py-2 text-xs">
+              <TabsList aria-label="Secciones del currículum" className="grid h-auto w-full grid-cols-3 gap-1 sm:grid-cols-5">
+                <TabsTrigger value="personal" className="h-auto min-h-12 min-w-0 flex-col gap-0.5 whitespace-normal px-1 py-2 text-center text-xs">
                   <User className="h-4 w-4" aria-hidden="true" />
                   Personal
                 </TabsTrigger>
-                <TabsTrigger value="experience" className="min-h-11 flex-col gap-0.5 py-2 text-xs">
+                <TabsTrigger value="experience" className="h-auto min-h-12 min-w-0 flex-col gap-0.5 whitespace-normal px-1 py-2 text-center text-xs">
                   <Briefcase className="h-4 w-4" aria-hidden="true" />
-                  Exp.
+                  Experiencia
                 </TabsTrigger>
-                <TabsTrigger value="education" className="min-h-11 flex-col gap-0.5 py-2 text-xs">
+                <TabsTrigger value="education" className="h-auto min-h-12 min-w-0 flex-col gap-0.5 whitespace-normal px-1 py-2 text-center text-xs">
                   <GraduationCap className="h-4 w-4" aria-hidden="true" />
-                  Edu.
+                  Formación
                 </TabsTrigger>
-                <TabsTrigger value="skills" className="min-h-11 flex-col gap-0.5 py-2 text-xs">
+                <TabsTrigger value="skills" className="h-auto min-h-12 min-w-0 flex-col gap-0.5 whitespace-normal px-1 py-2 text-center text-xs">
                   <Award className="h-4 w-4" aria-hidden="true" />
-                  Skills
+                  Habilidades
                 </TabsTrigger>
-                <TabsTrigger value="design" className="min-h-11 flex-col gap-0.5 py-2 text-xs">
+                <TabsTrigger value="design" className="h-auto min-h-12 min-w-0 flex-col gap-0.5 whitespace-normal px-1 py-2 text-center text-xs">
                   <Palette className="h-4 w-4" aria-hidden="true" />
                   Diseño
                 </TabsTrigger>
@@ -888,6 +859,7 @@ export function CVSection({ headingAs = 'h1' }: CVSectionProps) {
                         size="sm"
                         variant="outline"
                         onClick={() => {
+                          if (hasMeaningfulCvData(currentDraft) && !window.confirm('Cargar el ejemplo sustituirá tu borrador actual. Exporta una copia JSON antes si necesitas conservarlo. ¿Quieres continuar?')) return;
                           setFullName('María González Pérez');
                           setProfession('Cuidadora de personas mayores');
                           setEmail('maria.gonzalez@email.com');
@@ -1055,9 +1027,9 @@ export function CVSection({ headingAs = 'h1' }: CVSectionProps) {
             </div>
 
             {/* Action bar */}
-            <div className="sticky bottom-4 space-y-2">
+            <div className="space-y-2 lg:sticky lg:bottom-4">
               {saveStatus && (
-                <div className="flex items-center justify-center gap-2 text-[11px] text-muted-foreground bg-card/90 backdrop-blur px-3 py-2 rounded-lg border border-border">
+                <div role="status" className="flex flex-wrap items-center justify-center gap-2 rounded-lg border border-border bg-card/90 px-3 py-2 text-xs text-muted-foreground backdrop-blur">
                   <Save className="h-3 w-3 text-emerald-400" aria-hidden="true" />
                   {saveStatus}
                   <button
@@ -1096,12 +1068,14 @@ export function CVSection({ headingAs = 'h1' }: CVSectionProps) {
                   </button>
                 </div>
               )}
-              <div className="flex gap-2 bg-card/90 backdrop-blur p-2 rounded-xl border border-border shadow-lg">
+              <div className="grid grid-cols-1 gap-2 rounded-xl border border-border bg-card/90 p-2 shadow-lg backdrop-blur sm:grid-cols-3 lg:grid-cols-2">
                 <Button
                   type="button"
-                  onClick={() => setShowPreview(!showPreview)}
+                  onClick={() => setShowPreview((visible) => !visible)}
+                  aria-expanded={showPreview}
+                  aria-controls={previewId}
                   variant="outline"
-                  className="flex-1 min-h-11 gap-1.5"
+                  className="min-w-0 min-h-11 gap-1.5 whitespace-normal lg:hidden"
                 >
                   <Eye className="h-4 w-4" aria-hidden="true" />
                   {showPreview ? 'Ocultar' : t.cv_preview}
@@ -1111,7 +1085,7 @@ export function CVSection({ headingAs = 'h1' }: CVSectionProps) {
                   onClick={handlePrint}
                   variant="outline"
                   disabled={!hasContent}
-                  className="flex-1 min-h-11 gap-1.5"
+                  className="min-w-0 min-h-11 gap-1.5 whitespace-normal"
                 >
                   <Printer className="h-4 w-4" aria-hidden="true" />
                   {t.print}
@@ -1120,7 +1094,7 @@ export function CVSection({ headingAs = 'h1' }: CVSectionProps) {
                   type="button"
                   onClick={handlePrint}
                   disabled={!hasContent}
-                  className="flex-1 min-h-11 gap-1.5"
+                  className="min-w-0 min-h-11 gap-1.5 whitespace-normal"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
                   {t.download}
@@ -1130,7 +1104,7 @@ export function CVSection({ headingAs = 'h1' }: CVSectionProps) {
           </div>
 
           {/* PREVIEW */}
-          <div className={cn(showPreview ? 'block' : 'hidden lg:block', 'print:block')}>
+          <div id={previewId} className={cn(showPreview ? 'block' : 'hidden lg:block', 'min-w-0 break-words print:block')}>
             <CVPreview
               template={template}
               fullName={fullName}
@@ -1147,8 +1121,8 @@ export function CVSection({ headingAs = 'h1' }: CVSectionProps) {
             />
           </div>
         </div>
-      )}
-    </div>
+      </TabsContent>
+    </Tabs>
   );
 }
 
@@ -1217,7 +1191,7 @@ export function CVPreview({
       <article
         aria-label={`Vista previa del CV — plantilla ${template.name}`}
         data-cv-template={template.id}
-        className="bg-white text-slate-900 shadow-xl rounded-lg overflow-hidden print:shadow-none print:rounded-none min-h-[620px] grid sm:grid-cols-[210px_1fr]"
+        className="bg-white text-slate-900 shadow-xl rounded-lg overflow-hidden print:shadow-none print:rounded-none min-h-[620px] grid sm:grid-cols-[minmax(0,210px)_minmax(0,1fr)]"
       >
         <aside className={cn(sidebarBg, 'text-white p-6 space-y-5')}>
           {isMonogram && (
