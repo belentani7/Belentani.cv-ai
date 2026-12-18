@@ -64,7 +64,7 @@ export default function CVStudioPage() {
           <p className="text-xs font-medium uppercase tracking-[0.26em] text-zinc-300">
             Document Studio · Editor, Oferta &amp; Carta
           </p>
-          <h1 className="mt-4 max-w-4xl text-4xl font-semibold tracking-[-0.03em] sm:text-6xl">
+          <h1 className="mt-4 max-w-4xl break-words text-[clamp(2rem,6vw,3.75rem)] font-semibold tracking-[-0.03em]">
             Tu experiencia merece una presentación extraordinaria.
           </h1>
           <p className="mt-5 max-w-[65ch] text-base leading-relaxed text-zinc-300 sm:text-lg">
@@ -89,6 +89,7 @@ export default function CVStudioPage() {
 
       <section
         id="editor"
+        tabIndex={-1}
         aria-label="Editor de currículum"
         className="bg-[#08090d] px-2 py-10 text-white sm:px-6 print:bg-white print:p-0 print:text-black"
       >
