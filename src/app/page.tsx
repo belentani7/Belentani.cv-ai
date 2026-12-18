@@ -59,7 +59,7 @@ export default function Home() {
           }}
         />
 
-        <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-5 sm:px-10">
+        <header className="relative z-10 mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-10">
           <Link
             href="/"
             aria-label="Belentani CV Studio, inicio"
@@ -75,7 +75,7 @@ export default function Home() {
               BELENTANI <span className="font-normal text-zinc-300">/ CV STUDIO</span>
             </span>
           </Link>
-          <nav aria-label="Navegación principal" className="flex items-center gap-3 sm:gap-5">
+          <nav aria-label="Navegación principal" className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-5">
             <a
               href="#funciones"
               className="hidden min-h-11 items-center px-2 text-sm text-zinc-300 transition-colors hover:text-white sm:inline-flex"
@@ -99,14 +99,15 @@ export default function Home() {
 
         <section
           id="contenido"
-          className="relative z-10 mx-auto grid max-w-7xl items-center gap-12 px-6 pb-24 pt-16 sm:px-10 lg:grid-cols-[1.18fr_0.82fr] lg:pb-32 lg:pt-24"
+          tabIndex={-1}
+          className="relative z-10 mx-auto grid max-w-7xl min-w-0 items-center gap-12 px-4 pb-24 pt-16 sm:px-10 lg:grid-cols-[minmax(0,1.18fr)_minmax(0,.82fr)] lg:pb-32 lg:pt-24"
         >
           <div>
             <p className="mb-7 inline-flex items-center gap-3 rounded-full border border-[#d4af37]/30 bg-[#05030a]/70 px-4 py-1.5 text-[11px] font-medium uppercase tracking-[0.24em] text-zinc-200">
               <span aria-hidden="true" className="size-2 rounded-full bg-[#4de8e0]" />
               Estudio documental privado · Ingeniería de Producto Independiente 2026
             </p>
-            <h1 className="max-w-3xl text-5xl font-semibold leading-[1.06] tracking-[-0.035em] sm:text-6xl xl:text-7xl">
+            <h1 className="max-w-3xl break-words text-[clamp(2.1rem,7vw,4.5rem)] font-semibold leading-[1.06] tracking-[-0.035em]">
               Tu trayectoria.{" "}
               <span className="text-[#d4af37]">Bien contada.</span>
             </h1>
@@ -144,7 +145,7 @@ export default function Home() {
               aria-hidden="true"
               className="absolute -inset-4 rounded-[36px] border border-white/10 bg-white/[0.03]"
             />
-            <div className="relative rounded-2xl border border-zinc-400/30 bg-zinc-50 p-7 text-zinc-900 shadow-[0_40px_110px_#000c] sm:p-9">
+            <div className="relative min-w-0 rounded-2xl border border-zinc-400/30 bg-zinc-50 p-5 text-zinc-900 shadow-[0_40px_110px_#000c] sm:p-9">
               <div className="mb-8 flex items-center justify-between border-b border-zinc-300 pb-6">
                 <div>
                   <p className="text-xl font-semibold tracking-tight text-zinc-950">María García</p>
