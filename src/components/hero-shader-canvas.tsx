@@ -185,6 +185,7 @@ export function HeroShaderCanvas({
         stencil: false,
         preserveDrawingBuffer: false,
         powerPreference: "low-power",
+        failIfMajorPerformanceCaveat: true,
       }) ||
         canvas.getContext("experimental-webgl", {
           alpha: false,
@@ -192,9 +193,26 @@ export function HeroShaderCanvas({
           depth: false,
           stencil: false,
           powerPreference: "low-power",
+          failIfMajorPerformanceCaveat: true,
         })) as WebGLRenderingContext | null;
     } catch {
       gl = null;
+    }
+
+    // Do not compile or animate expensive shaders on software-rendered WebGL.
+    // The existing CSS background remains visible without a continuous CPU load.
+    if (gl) {
+      let softwareRenderer = false;
+      try {
+        const rendererInfo = gl.getExtension("WEBGL_debug_renderer_info");
+        const rendererName = rendererInfo
+          ? String(gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL))
+          : String(gl.getParameter(gl.RENDERER));
+        softwareRenderer = /swiftshader|llvmpipe|softpipe|software renderer|software rasterizer/i.test(rendererName);
+      } catch {
+        // Renderer information is optional and may be restricted by the browser.
+      }
+      if (softwareRenderer) return;
     }
 
     let glResources: {
