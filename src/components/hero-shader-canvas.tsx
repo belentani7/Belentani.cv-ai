@@ -157,359 +157,389 @@ export function HeroShaderCanvas({
     const canvas = canvasRef.current;
     if (!canvas || typeof window === "undefined") return;
 
-    const clampedIntensity = Math.min(1, Math.max(0.15, intensity));
-    const mediaQuery =
-      typeof window.matchMedia === "function"
-        ? window.matchMedia("(prefers-reduced-motion: reduce)")
-        : null;
+    // The CSS treatment is available on the first paint. The decorative GPU
+    // renderer is initialized only when critical page loading has completed.
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+    let idleId: number | undefined;
+    let frameId = 0;
+    const initialize = () => {
+      const clampedIntensity = Math.min(1, Math.max(0.15, intensity));
+      const mediaQuery =
+        typeof window.matchMedia === "function"
+          ? window.matchMedia("(prefers-reduced-motion: reduce)")
+          : null;
 
-    let prefersReduced = Boolean(mediaQuery?.matches);
-    let inViewport = true;
-    let isTabVisible = typeof document === "undefined" ? true : document.visibilityState !== "hidden";
-    let contextLost = false;
-    let rafId = 0;
-    let running = false;
-    let elapsedOffset = 0;
-    let lastTick = 0;
+      let prefersReduced = Boolean(mediaQuery?.matches);
+      let inViewport = true;
+      let isTabVisible = typeof document === "undefined" ? true : document.visibilityState !== "hidden";
+      let contextLost = false;
+      let rafId = 0;
+      let running = false;
+      let elapsedOffset = 0;
+      let lastTick = 0;
 
-    const pointer: [number, number] = [0.5, 0.5];
-    const targetPointer: [number, number] = [0.5, 0.5];
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const pointer: [number, number] = [0.5, 0.5];
+      const targetPointer: [number, number] = [0.5, 0.5];
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
-    let gl: WebGLRenderingContext | null = null;
-    try {
-      gl = (canvas.getContext("webgl", {
-        alpha: false,
-        antialias: false,
-        depth: false,
-        stencil: false,
-        preserveDrawingBuffer: false,
-        powerPreference: "low-power",
-        failIfMajorPerformanceCaveat: true,
-      }) ||
-        canvas.getContext("experimental-webgl", {
-          alpha: false,
+      let gl: WebGLRenderingContext | null = null;
+      try {
+        gl = (canvas.getContext("webgl", {
+          alpha: true,
           antialias: false,
           depth: false,
           stencil: false,
+          preserveDrawingBuffer: false,
           powerPreference: "low-power",
           failIfMajorPerformanceCaveat: true,
-        })) as WebGLRenderingContext | null;
-    } catch {
-      gl = null;
-    }
-
-    // Do not compile or animate expensive shaders on software-rendered WebGL.
-    // The existing CSS background remains visible without a continuous CPU load.
-    if (gl) {
-      let softwareRenderer = false;
-      try {
-        const rendererInfo = gl.getExtension("WEBGL_debug_renderer_info");
-        const rendererName = rendererInfo
-          ? String(gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL))
-          : String(gl.getParameter(gl.RENDERER));
-        softwareRenderer = /swiftshader|llvmpipe|softpipe|software renderer|software rasterizer/i.test(rendererName);
+        }) ||
+          canvas.getContext("experimental-webgl", {
+            alpha: true,
+            antialias: false,
+            depth: false,
+            stencil: false,
+            powerPreference: "low-power",
+            failIfMajorPerformanceCaveat: true,
+          })) as WebGLRenderingContext | null;
       } catch {
-        // Renderer information is optional and may be restricted by the browser.
+        gl = null;
       }
-      if (softwareRenderer) return;
-    }
 
-    let glResources: {
-      program: WebGLProgram;
-      vs: WebGLShader;
-      fs: WebGLShader;
-      buffer: WebGLBuffer;
-      uRes: WebGLUniformLocation | null;
-      uTime: WebGLUniformLocation | null;
-      uPointer: WebGLUniformLocation | null;
-    } | null = null;
-
-    const initWebGL = (ctx: WebGLRenderingContext): boolean => {
-      const compile = (type: number, source: string): WebGLShader | null => {
-        const shader = ctx.createShader(type);
-        if (!shader) return null;
-        ctx.shaderSource(shader, source);
-        ctx.compileShader(shader);
-        if (!ctx.getShaderParameter(shader, ctx.COMPILE_STATUS)) {
-          ctx.deleteShader(shader);
-          return null;
+      // Do not compile or animate expensive shaders on software-rendered WebGL.
+      // The existing CSS background remains visible without a continuous CPU load.
+      if (gl) {
+        let softwareRenderer = false;
+        try {
+          const rendererInfo = gl.getExtension("WEBGL_debug_renderer_info");
+          const rendererName = rendererInfo
+            ? String(gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL))
+            : String(gl.getParameter(gl.RENDERER));
+          softwareRenderer = /swiftshader|llvmpipe|softpipe|software renderer|software rasterizer/i.test(rendererName);
+        } catch {
+          // Renderer information is optional and may be restricted by the browser.
         }
-        return shader;
+        if (softwareRenderer) return;
+      }
+
+      let glResources: {
+        program: WebGLProgram;
+        vs: WebGLShader;
+        fs: WebGLShader;
+        buffer: WebGLBuffer;
+        uRes: WebGLUniformLocation | null;
+        uTime: WebGLUniformLocation | null;
+        uPointer: WebGLUniformLocation | null;
+      } | null = null;
+
+      const initWebGL = (ctx: WebGLRenderingContext): boolean => {
+        const compile = (type: number, source: string): WebGLShader | null => {
+          const shader = ctx.createShader(type);
+          if (!shader) return null;
+          ctx.shaderSource(shader, source);
+          ctx.compileShader(shader);
+          if (!ctx.getShaderParameter(shader, ctx.COMPILE_STATUS)) {
+            ctx.deleteShader(shader);
+            return null;
+          }
+          return shader;
+        };
+
+        const vs = compile(ctx.VERTEX_SHADER, VERTEX_SHADER);
+        const fs = compile(ctx.FRAGMENT_SHADER, FRAGMENT_SHADER);
+        if (!vs || !fs) {
+          if (vs) ctx.deleteShader(vs);
+          if (fs) ctx.deleteShader(fs);
+          return false;
+        }
+
+        const program = ctx.createProgram();
+        if (!program) {
+          ctx.deleteShader(vs);
+          ctx.deleteShader(fs);
+          return false;
+        }
+
+        ctx.attachShader(program, vs);
+        ctx.attachShader(program, fs);
+        ctx.linkProgram(program);
+        if (!ctx.getProgramParameter(program, ctx.LINK_STATUS)) {
+          ctx.deleteProgram(program);
+          ctx.deleteShader(vs);
+          ctx.deleteShader(fs);
+          return false;
+        }
+
+        const buffer = ctx.createBuffer();
+        if (!buffer) {
+          ctx.deleteProgram(program);
+          ctx.deleteShader(vs);
+          ctx.deleteShader(fs);
+          return false;
+        }
+
+        ctx.useProgram(program);
+        ctx.bindBuffer(ctx.ARRAY_BUFFER, buffer);
+        ctx.bufferData(ctx.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), ctx.STATIC_DRAW);
+
+        const posLoc = ctx.getAttribLocation(program, "a_pos");
+        ctx.enableVertexAttribArray(posLoc);
+        ctx.vertexAttribPointer(posLoc, 2, ctx.FLOAT, false, 0, 0);
+
+        ctx.uniform3fv(
+          ctx.getUniformLocation(program, "u_void"),
+          hexToNormalizedRgb(colorVoid, [0.02, 0.012, 0.04]),
+        );
+        ctx.uniform3fv(
+          ctx.getUniformLocation(program, "u_gold"),
+          hexToNormalizedRgb(colorGold, [0.831, 0.686, 0.216]),
+        );
+        ctx.uniform3fv(
+          ctx.getUniformLocation(program, "u_cyan"),
+          hexToNormalizedRgb(colorCyan, [0.302, 0.91, 0.878]),
+        );
+        ctx.uniform3fv(
+          ctx.getUniformLocation(program, "u_ember"),
+          hexToNormalizedRgb(colorEmber, [1.0, 0.027, 0.227]),
+        );
+        ctx.uniform1f(ctx.getUniformLocation(program, "u_intensity"), clampedIntensity);
+
+        glResources = {
+          program,
+          vs,
+          fs,
+          buffer,
+          uRes: ctx.getUniformLocation(program, "u_res"),
+          uTime: ctx.getUniformLocation(program, "u_time"),
+          uPointer: ctx.getUniformLocation(program, "u_pointer"),
+        };
+        return true;
       };
 
-      const vs = compile(ctx.VERTEX_SHADER, VERTEX_SHADER);
-      const fs = compile(ctx.FRAGMENT_SHADER, FRAGMENT_SHADER);
-      if (!vs || !fs) {
-        if (vs) ctx.deleteShader(vs);
-        if (fs) ctx.deleteShader(fs);
-        return false;
+      let ctx2d: CanvasRenderingContext2D | null = null;
+      let activeBackend: "webgl" | "canvas2d" | "css" = "css";
+
+      if (gl && initWebGL(gl)) {
+        activeBackend = "webgl";
+      } else {
+        gl = null;
+        try {
+          ctx2d = canvas.getContext("2d", { alpha: false });
+        } catch {
+          ctx2d = null;
+        }
+        activeBackend = ctx2d ? "canvas2d" : "css";
       }
 
-      const program = ctx.createProgram();
-      if (!program) {
-        ctx.deleteShader(vs);
-        ctx.deleteShader(fs);
-        return false;
+      setRenderMode(activeBackend);
+      if (activeBackend === "css") {
+        return;
       }
 
-      ctx.attachShader(program, vs);
-      ctx.attachShader(program, fs);
-      ctx.linkProgram(program);
-      if (!ctx.getProgramParameter(program, ctx.LINK_STATUS)) {
-        ctx.deleteProgram(program);
-        ctx.deleteShader(vs);
-        ctx.deleteShader(fs);
-        return false;
-      }
-
-      const buffer = ctx.createBuffer();
-      if (!buffer) {
-        ctx.deleteProgram(program);
-        ctx.deleteShader(vs);
-        ctx.deleteShader(fs);
-        return false;
-      }
-
-      ctx.useProgram(program);
-      ctx.bindBuffer(ctx.ARRAY_BUFFER, buffer);
-      ctx.bufferData(ctx.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), ctx.STATIC_DRAW);
-
-      const posLoc = ctx.getAttribLocation(program, "a_pos");
-      ctx.enableVertexAttribArray(posLoc);
-      ctx.vertexAttribPointer(posLoc, 2, ctx.FLOAT, false, 0, 0);
-
-      ctx.uniform3fv(
-        ctx.getUniformLocation(program, "u_void"),
-        hexToNormalizedRgb(colorVoid, [0.02, 0.012, 0.04]),
-      );
-      ctx.uniform3fv(
-        ctx.getUniformLocation(program, "u_gold"),
-        hexToNormalizedRgb(colorGold, [0.831, 0.686, 0.216]),
-      );
-      ctx.uniform3fv(
-        ctx.getUniformLocation(program, "u_cyan"),
-        hexToNormalizedRgb(colorCyan, [0.302, 0.91, 0.878]),
-      );
-      ctx.uniform3fv(
-        ctx.getUniformLocation(program, "u_ember"),
-        hexToNormalizedRgb(colorEmber, [1.0, 0.027, 0.227]),
-      );
-      ctx.uniform1f(ctx.getUniformLocation(program, "u_intensity"), clampedIntensity);
-
-      glResources = {
-        program,
-        vs,
-        fs,
-        buffer,
-        uRes: ctx.getUniformLocation(program, "u_res"),
-        uTime: ctx.getUniformLocation(program, "u_time"),
-        uPointer: ctx.getUniformLocation(program, "u_pointer"),
+      const syncDimensions = () => {
+        const width = Math.max(1, Math.floor((canvas.clientWidth || 320) * dpr));
+        const height = Math.max(1, Math.floor((canvas.clientHeight || 240) * dpr));
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+        if (activeBackend === "webgl" && gl && glResources && !contextLost) {
+          gl.viewport(0, 0, canvas.width, canvas.height);
+          gl.uniform2f(glResources.uRes, canvas.width, canvas.height);
+        }
       };
-      return true;
-    };
 
-    let ctx2d: CanvasRenderingContext2D | null = null;
-    let activeBackend: "webgl" | "canvas2d" | "css" = "css";
+      const drawCanvas2D = (seconds: number) => {
+        if (!ctx2d) return;
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx2d.fillStyle = colorVoid;
+        ctx2d.fillRect(0, 0, w, h);
 
-    if (gl && initWebGL(gl)) {
-      activeBackend = "webgl";
-    } else {
-      gl = null;
-      try {
-        ctx2d = canvas.getContext("2d", { alpha: false });
-      } catch {
-        ctx2d = null;
-      }
-      activeBackend = ctx2d ? "canvas2d" : "css";
-    }
+        const ox = Math.sin(seconds * 0.25) * w * 0.06 + (pointer[0] - 0.5) * w * 0.08;
+        const oy = Math.cos(seconds * 0.2) * h * 0.05 + (pointer[1] - 0.5) * h * 0.08;
 
-    setRenderMode(activeBackend);
-    if (activeBackend === "css") {
-      return;
-    }
+        const gradGold = ctx2d.createRadialGradient(
+          w * 0.74 + ox,
+          h * 0.26 + oy,
+          0,
+          w * 0.74 + ox,
+          h * 0.26 + oy,
+          Math.max(w, h) * 0.55,
+        );
+        gradGold.addColorStop(0, `${colorGold}2b`);
+        gradGold.addColorStop(1, "rgba(5, 3, 10, 0)");
+        ctx2d.fillStyle = gradGold;
+        ctx2d.fillRect(0, 0, w, h);
 
-    const syncDimensions = () => {
-      const width = Math.max(1, Math.floor((canvas.clientWidth || 320) * dpr));
-      const height = Math.max(1, Math.floor((canvas.clientHeight || 240) * dpr));
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-      }
-      if (activeBackend === "webgl" && gl && glResources && !contextLost) {
-        gl.viewport(0, 0, canvas.width, canvas.height);
-        gl.uniform2f(glResources.uRes, canvas.width, canvas.height);
-      }
-    };
+        const gradCyan = ctx2d.createRadialGradient(
+          w * 0.22 - ox * 0.7,
+          h * 0.76 - oy * 0.7,
+          0,
+          w * 0.22 - ox * 0.7,
+          h * 0.76 - oy * 0.7,
+          Math.max(w, h) * 0.5,
+        );
+        gradCyan.addColorStop(0, `${colorCyan}21`);
+        gradCyan.addColorStop(1, "rgba(5, 3, 10, 0)");
+        ctx2d.fillStyle = gradCyan;
+        ctx2d.fillRect(0, 0, w, h);
+      };
 
-    const drawCanvas2D = (seconds: number) => {
-      if (!ctx2d) return;
-      const w = canvas.width;
-      const h = canvas.height;
-      ctx2d.fillStyle = colorVoid;
-      ctx2d.fillRect(0, 0, w, h);
+      const renderFrame = (now: number) => {
+        if (lastTick > 0) {
+          // Cap delta so resuming from a hidden tab never causes visual jumps
+          const delta = Math.min(0.1, Math.max(0, (now - lastTick) / 1000));
+          elapsedOffset += delta;
+        }
+        lastTick = now;
 
-      const ox = Math.sin(seconds * 0.25) * w * 0.06 + (pointer[0] - 0.5) * w * 0.08;
-      const oy = Math.cos(seconds * 0.2) * h * 0.05 + (pointer[1] - 0.5) * h * 0.08;
+        pointer[0] += (targetPointer[0] - pointer[0]) * 0.06;
+        pointer[1] += (targetPointer[1] - pointer[1]) * 0.06;
 
-      const gradGold = ctx2d.createRadialGradient(
-        w * 0.74 + ox,
-        h * 0.26 + oy,
-        0,
-        w * 0.74 + ox,
-        h * 0.26 + oy,
-        Math.max(w, h) * 0.55,
-      );
-      gradGold.addColorStop(0, `${colorGold}2b`);
-      gradGold.addColorStop(1, "rgba(5, 3, 10, 0)");
-      ctx2d.fillStyle = gradGold;
-      ctx2d.fillRect(0, 0, w, h);
+        const timeSeconds = prefersReduced ? 4.2 : elapsedOffset;
 
-      const gradCyan = ctx2d.createRadialGradient(
-        w * 0.22 - ox * 0.7,
-        h * 0.76 - oy * 0.7,
-        0,
-        w * 0.22 - ox * 0.7,
-        h * 0.76 - oy * 0.7,
-        Math.max(w, h) * 0.5,
-      );
-      gradCyan.addColorStop(0, `${colorCyan}21`);
-      gradCyan.addColorStop(1, "rgba(5, 3, 10, 0)");
-      ctx2d.fillStyle = gradCyan;
-      ctx2d.fillRect(0, 0, w, h);
-    };
+        if (activeBackend === "webgl" && gl && glResources && !contextLost) {
+          gl.uniform1f(glResources.uTime, timeSeconds);
+          gl.uniform2f(glResources.uPointer, pointer[0], pointer[1]);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        } else if (activeBackend === "canvas2d") {
+          drawCanvas2D(timeSeconds);
+        }
 
-    const renderFrame = (now: number) => {
-      if (lastTick > 0) {
-        // Cap delta so resuming from a hidden tab never causes visual jumps
-        const delta = Math.min(0.1, Math.max(0, (now - lastTick) / 1000));
-        elapsedOffset += delta;
-      }
-      lastTick = now;
+        if (running) {
+          rafId = window.requestAnimationFrame(renderFrame);
+        }
+      };
 
-      pointer[0] += (targetPointer[0] - pointer[0]) * 0.06;
-      pointer[1] += (targetPointer[1] - pointer[1]) * 0.06;
+      const shouldAnimate = () => !prefersReduced && inViewport && isTabVisible && !contextLost;
 
-      const timeSeconds = prefersReduced ? 4.2 : elapsedOffset;
+      const updateRunState = () => {
+        const nextRun = shouldAnimate();
+        if (nextRun && !running) {
+          running = true;
+          lastTick = 0;
+          rafId = window.requestAnimationFrame(renderFrame);
+        } else if (!nextRun && running) {
+          running = false;
+          window.cancelAnimationFrame(rafId);
+          lastTick = 0;
+        }
+      };
 
-      if (activeBackend === "webgl" && gl && glResources && !contextLost) {
-        gl.uniform1f(glResources.uTime, timeSeconds);
-        gl.uniform2f(glResources.uPointer, pointer[0], pointer[1]);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-      } else if (activeBackend === "canvas2d") {
-        drawCanvas2D(timeSeconds);
-      }
+      const handleVisibilityChange = () => {
+        isTabVisible = document.visibilityState !== "hidden";
+        updateRunState();
+      };
 
-      if (running) {
-        rafId = window.requestAnimationFrame(renderFrame);
-      }
-    };
+      const handleMotionChange = (event: MediaQueryListEvent) => {
+        prefersReduced = event.matches;
+        updateRunState();
+        if (prefersReduced) {
+          lastTick = 0;
+          renderFrame(0);
+        }
+      };
 
-    const shouldAnimate = () => !prefersReduced && inViewport && isTabVisible && !contextLost;
+      const handlePointerMove = (event: PointerEvent) => {
+        if (prefersReduced) return;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        targetPointer[0] = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+        targetPointer[1] = Math.min(1, Math.max(0, 1 - (event.clientY - rect.top) / rect.height));
+      };
 
-    const updateRunState = () => {
-      const nextRun = shouldAnimate();
-      if (nextRun && !running) {
-        running = true;
-        lastTick = 0;
-        rafId = window.requestAnimationFrame(renderFrame);
-      } else if (!nextRun && running) {
+      const handleContextLost = (event: Event) => {
+        event.preventDefault();
+        contextLost = true;
+        updateRunState();
+      };
+
+      const handleContextRestored = () => {
+        if (gl && initWebGL(gl)) {
+          contextLost = false;
+          syncDimensions();
+          renderFrame(0);
+          updateRunState();
+        }
+      };
+
+      syncDimensions();
+      // Render one immediate deterministic frame, then schedule animation smoothly
+      renderFrame(0);
+      updateRunState();
+
+      const resizeObserver =
+        typeof ResizeObserver !== "undefined"
+          ? new ResizeObserver(() => {
+              syncDimensions();
+              if (!running) renderFrame(0);
+            })
+          : null;
+      if (resizeObserver) resizeObserver.observe(canvas);
+      else window.addEventListener("resize", syncDimensions, { passive: true });
+
+      const intersectionObserver =
+        typeof IntersectionObserver !== "undefined"
+          ? new IntersectionObserver(
+              (entries) => {
+                for (const entry of entries) {
+                  inViewport = entry.isIntersecting;
+                }
+                updateRunState();
+              },
+              { threshold: 0.01 },
+            )
+          : null;
+      if (intersectionObserver) intersectionObserver.observe(canvas);
+
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+      window.addEventListener("pointermove", handlePointerMove, { passive: true });
+      canvas.addEventListener("webglcontextlost", handleContextLost);
+      canvas.addEventListener("webglcontextrestored", handleContextRestored);
+      mediaQuery?.addEventListener?.("change", handleMotionChange);
+
+      return () => {
         running = false;
         window.cancelAnimationFrame(rafId);
-        lastTick = 0;
+        resizeObserver?.disconnect();
+        window.removeEventListener("resize", syncDimensions);
+        intersectionObserver?.disconnect();
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+        window.removeEventListener("pointermove", handlePointerMove);
+        canvas.removeEventListener("webglcontextlost", handleContextLost);
+        canvas.removeEventListener("webglcontextrestored", handleContextRestored);
+        mediaQuery?.removeEventListener?.("change", handleMotionChange);
+
+        if (gl && glResources) {
+          gl.deleteBuffer(glResources.buffer);
+          gl.deleteProgram(glResources.program);
+          gl.deleteShader(glResources.vs);
+          gl.deleteShader(glResources.fs);
+        }
+      };
+    };
+    const start = () => {
+      if (!cancelled) cleanup = initialize();
+    };
+    const schedule = () => {
+      if (cancelled) return;
+      if (typeof window.requestIdleCallback === "function") {
+        idleId = window.requestIdleCallback(start, { timeout: 1000 });
+      } else {
+        frameId = window.requestAnimationFrame(() => {
+          frameId = window.requestAnimationFrame(start);
+        });
       }
     };
-
-    const handleVisibilityChange = () => {
-      isTabVisible = document.visibilityState !== "hidden";
-      updateRunState();
-    };
-
-    const handleMotionChange = (event: MediaQueryListEvent) => {
-      prefersReduced = event.matches;
-      updateRunState();
-      if (prefersReduced) {
-        lastTick = 0;
-        renderFrame(0);
-      }
-    };
-
-    const handlePointerMove = (event: PointerEvent) => {
-      if (prefersReduced) return;
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      targetPointer[0] = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-      targetPointer[1] = Math.min(1, Math.max(0, 1 - (event.clientY - rect.top) / rect.height));
-    };
-
-    const handleContextLost = (event: Event) => {
-      event.preventDefault();
-      contextLost = true;
-      updateRunState();
-    };
-
-    const handleContextRestored = () => {
-      if (gl && initWebGL(gl)) {
-        contextLost = false;
-        syncDimensions();
-        renderFrame(0);
-        updateRunState();
-      }
-    };
-
-    syncDimensions();
-    // Render one immediate deterministic frame, then schedule animation smoothly
-    renderFrame(0);
-    updateRunState();
-
-    const resizeObserver =
-      typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(() => {
-            syncDimensions();
-            if (!running) renderFrame(0);
-          })
-        : null;
-    if (resizeObserver) resizeObserver.observe(canvas);
-    else window.addEventListener("resize", syncDimensions, { passive: true });
-
-    const intersectionObserver =
-      typeof IntersectionObserver !== "undefined"
-        ? new IntersectionObserver(
-            (entries) => {
-              for (const entry of entries) {
-                inViewport = entry.isIntersecting;
-              }
-              updateRunState();
-            },
-            { threshold: 0.01 },
-          )
-        : null;
-    if (intersectionObserver) intersectionObserver.observe(canvas);
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("pointermove", handlePointerMove, { passive: true });
-    canvas.addEventListener("webglcontextlost", handleContextLost);
-    canvas.addEventListener("webglcontextrestored", handleContextRestored);
-    mediaQuery?.addEventListener?.("change", handleMotionChange);
-
+    if (document.readyState === "complete") schedule();
+    else window.addEventListener("load", schedule, { once: true });
     return () => {
-      running = false;
-      window.cancelAnimationFrame(rafId);
-      resizeObserver?.disconnect();
-      window.removeEventListener("resize", syncDimensions);
-      intersectionObserver?.disconnect();
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("pointermove", handlePointerMove);
-      canvas.removeEventListener("webglcontextlost", handleContextLost);
-      canvas.removeEventListener("webglcontextrestored", handleContextRestored);
-      mediaQuery?.removeEventListener?.("change", handleMotionChange);
-
-      if (gl && glResources) {
-        gl.deleteBuffer(glResources.buffer);
-        gl.deleteProgram(glResources.program);
-        gl.deleteShader(glResources.vs);
-        gl.deleteShader(glResources.fs);
-      }
+      cancelled = true;
+      window.removeEventListener("load", schedule);
+      if (idleId !== undefined && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
+      window.cancelAnimationFrame(frameId);
+      cleanup?.();
     };
   }, [colorVoid, colorGold, colorCyan, colorEmber, intensity]);
 
