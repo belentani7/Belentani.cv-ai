@@ -1,18 +1,56 @@
 /** @jest-environment jsdom */
 import React from "react";
-import { render, cleanup } from "@testing-library/react";
+import { act, render, cleanup } from "@testing-library/react";
 import { HeroShaderCanvas, hexToNormalizedRgb } from "@/components/hero-shader-canvas";
 import HeroShaderCompat from "@/components/HeroShader";
 
 describe("HeroShaderCanvas & WebGL/Canvas2D/CSS fallback", () => {
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
   const originalMatchMedia = window.matchMedia;
+  const originalReadyState = Object.getOwnPropertyDescriptor(document, "readyState");
+  const originalVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
+  const originalIdle = Object.getOwnPropertyDescriptor(window, "requestIdleCallback");
+  const originalCancelIdle = Object.getOwnPropertyDescriptor(window, "cancelIdleCallback");
+
+  function restoreProperty(target: object, key: string, descriptor: PropertyDescriptor | undefined) {
+    if (descriptor) Object.defineProperty(target, key, descriptor);
+    else Reflect.deleteProperty(target, key);
+  }
+
+  // Model the production scheduler rather than bypassing deferred initialization.
+  function installIdleScheduler() {
+    const queued = new Map<number, IdleRequestCallback>();
+    let nextId = 0;
+    const cancel = jest.fn((id: number) => { queued.delete(id); });
+    Object.defineProperty(document, "readyState", { configurable: true, get: () => "complete" });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+    Object.defineProperty(window, "requestIdleCallback", {
+      configurable: true, writable: true,
+      value: jest.fn((callback: IdleRequestCallback) => { const id = ++nextId; queued.set(id, callback); return id; }),
+    });
+    Object.defineProperty(window, "cancelIdleCallback", { configurable: true, writable: true, value: cancel });
+    return {
+      cancel,
+      flush() {
+        expect(queued.size).toBe(1);
+        act(() => {
+          const pending = Array.from(queued.values());
+          queued.clear();
+          for (const callback of pending) callback({ didTimeout: false, timeRemaining: () => 50 });
+        });
+      },
+    };
+  }
 
   afterEach(() => {
     cleanup();
     HTMLCanvasElement.prototype.getContext = originalGetContext;
     window.matchMedia = originalMatchMedia;
     jest.restoreAllMocks();
+    restoreProperty(document, "readyState", originalReadyState);
+    restoreProperty(document, "visibilityState", originalVisibilityState);
+    restoreProperty(window, "requestIdleCallback", originalIdle);
+    restoreProperty(window, "cancelIdleCallback", originalCancelIdle);
   });
 
   function mockMatchMedia(reducedMotion: boolean) {
@@ -36,15 +74,32 @@ describe("HeroShaderCanvas & WebGL/Canvas2D/CSS fallback", () => {
 
   it("degrada limpiamente a modo CSS estático cuando ni WebGL ni Canvas 2D están disponibles", () => {
     mockMatchMedia(false);
+    const scheduler = installIdleScheduler();
     HTMLCanvasElement.prototype.getContext = jest.fn().mockReturnValue(null);
 
     const { container } = render(<HeroShaderCanvas />);
     const root = container.firstElementChild as HTMLElement;
     expect(root.getAttribute("data-render-mode")).toBe("css");
+    expect(HTMLCanvasElement.prototype.getContext).not.toHaveBeenCalled();
+    scheduler.flush();
+    expect(HTMLCanvasElement.prototype.getContext).toHaveBeenCalled();
+    expect(root.getAttribute("data-render-mode")).toBe("css");
+  });
+
+  it("cancela el inicio diferido si el componente se desmonta antes del idle", () => {
+    mockMatchMedia(false);
+    const scheduler = installIdleScheduler();
+    HTMLCanvasElement.prototype.getContext = jest.fn().mockReturnValue(null);
+    const { unmount } = render(<HeroShaderCanvas />);
+    expect(HTMLCanvasElement.prototype.getContext).not.toHaveBeenCalled();
+    unmount();
+    expect(scheduler.cancel).toHaveBeenCalledWith(1);
+    expect(HTMLCanvasElement.prototype.getContext).not.toHaveBeenCalled();
   });
 
   it("usa fallback Canvas 2D y respeta prefers-reduced-motion dibujando un único fotograma sin bucle RAF", () => {
     mockMatchMedia(true);
+    const scheduler = installIdleScheduler();
     const rafSpy = jest.spyOn(window, "requestAnimationFrame");
     const fakeGradient = { addColorStop: jest.fn() };
     const ctx2d = {
@@ -59,6 +114,8 @@ describe("HeroShaderCanvas & WebGL/Canvas2D/CSS fallback", () => {
 
     const { container } = render(<HeroShaderCanvas />);
     const root = container.firstElementChild as HTMLElement;
+    expect(root.getAttribute("data-render-mode")).toBe("css");
+    scheduler.flush();
     expect(root.getAttribute("data-render-mode")).toBe("canvas2d");
     expect(ctx2d.fillRect).toHaveBeenCalled();
     expect(rafSpy).not.toHaveBeenCalled();
@@ -66,6 +123,7 @@ describe("HeroShaderCanvas & WebGL/Canvas2D/CSS fallback", () => {
 
   it("inicializa el pipeline GLSL WebGL, pausa al ocultar pestaña y libera GPU al desmontar", () => {
     mockMatchMedia(false);
+    const scheduler = installIdleScheduler();
     const deleteProgram = jest.fn();
     const deleteShader = jest.fn();
     const deleteBuffer = jest.fn();
@@ -122,11 +180,12 @@ describe("HeroShaderCanvas & WebGL/Canvas2D/CSS fallback", () => {
 
     const { container, unmount } = render(<HeroShaderCompat />);
     const root = container.firstElementChild as HTMLElement;
+    expect(root.getAttribute("data-render-mode")).toBe("css");
+    scheduler.flush();
     expect(root.getAttribute("data-render-mode")).toBe("webgl");
 
-    if (rafCallback) {
-      (rafCallback as FrameRequestCallback)(120);
-    }
+    expect(rafCallback).not.toBeNull();
+    act(() => { (rafCallback as unknown as FrameRequestCallback)(120); });
     expect(drawArrays).toHaveBeenCalledWith(fakeGl.TRIANGLES, 0, 3);
 
     // Simular pestaña oculta (Page Visibility API)
