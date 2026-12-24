@@ -1,15 +1,11 @@
 packages:
-  - "."
-allowBuilds:
-  '@parcel/watcher': true
-  '@prisma/client': true
-  '@prisma/engines': true
-  prisma: true
-  unrs-resolver: true
-  '@swc/core': true
-  sharp: true
-onlyBuiltDependencies:
+  - '.'
 
-overrides:
-  '@istanbuljs/load-nyc-config>js-yaml': 4.3.2
-  '@prisma/config>deepmerge-ts': 8.0.0
+onlyBuiltDependencies:
+  - '@parcel/watcher'
+  - '@prisma/client'
+  - '@prisma/engines'
+  - '@swc/core'
+  - prisma
+  - sharp
+  - unrs-resolver
