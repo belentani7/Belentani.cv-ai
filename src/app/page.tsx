@@ -84,12 +84,14 @@ export default function Home() {
             </a>
             <Link
               href="/cv/preparar"
+              prefetch={false}
               className="hidden min-h-11 items-center px-2 text-sm text-zinc-300 transition-colors hover:text-white md:inline-flex"
             >
               Revisión final
             </Link>
             <Link
               href="/cv"
+              prefetch={false}
               className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/30 bg-white/[0.04] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-white hover:text-black"
             >
               Abrir estudio <ArrowUpRight size={15} aria-hidden="true" />
@@ -117,12 +119,14 @@ export default function Home() {
             <div className="mt-10 flex flex-wrap items-center gap-4">
               <Link
                 href="/cv"
+                prefetch={false}
                 className="inline-flex min-h-12 items-center gap-3 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200"
               >
                 Crear mi CV <ArrowUpRight size={18} aria-hidden="true" />
               </Link>
               <Link
                 href="/cv/preparar"
+                prefetch={false}
                 className="inline-flex min-h-12 items-center gap-2 rounded-full border border-white/25 bg-[#05030a]/60 px-6 py-3.5 text-sm font-medium text-zinc-200 transition hover:border-white/60 hover:bg-white/10"
               >
                 Revisar antes de enviar ↗
@@ -201,6 +205,7 @@ export default function Home() {
           </div>
           <Link
             href="/cv"
+            prefetch={false}
             className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/20 px-5 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-white/50 hover:text-white"
           >
             Ir al editor <ArrowUpRight size={16} aria-hidden="true" />
@@ -232,6 +237,7 @@ export default function Home() {
           </div>
           <Link
             href="/cv/preparar"
+            prefetch={false}
             className="inline-flex min-h-11 items-center gap-2 rounded-full border border-lime-200/70 px-5 py-3 text-sm font-semibold text-lime-200 transition hover:bg-lime-200 hover:text-zinc-950"
           >
             Abrir revisión <ArrowUpRight size={16} aria-hidden="true" />
@@ -249,6 +255,7 @@ export default function Home() {
           </div>
           <Link
             href="/cv"
+            prefetch={false}
             className="inline-flex min-h-12 items-center rounded-full bg-white px-7 py-3 text-sm font-semibold text-black transition hover:bg-zinc-200"
           >
             Entrar al CV Studio ↗
