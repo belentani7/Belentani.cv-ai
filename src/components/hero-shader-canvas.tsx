@@ -164,6 +164,14 @@ export function HeroShaderCanvas({
     let idleId: number | undefined;
     let frameId = 0;
     const initialize = () => {
+      // Keep the editorial CSS background on compact/touch-first devices.
+      // Decorative GPU setup must not compete with the CV editor for resources.
+      if (
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(max-width: 767px), (pointer: coarse)").matches
+      ) {
+        return;
+      }
       const clampedIntensity = Math.min(1, Math.max(0.15, intensity));
       const mediaQuery =
         typeof window.matchMedia === "function"
