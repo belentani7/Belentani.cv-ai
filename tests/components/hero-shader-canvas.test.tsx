@@ -121,6 +121,25 @@ describe("HeroShaderCanvas & WebGL/Canvas2D/CSS fallback", () => {
     expect(rafSpy).not.toHaveBeenCalled();
   });
 
+  it("no mantiene un bucle de render CPU cuando solo existe Canvas 2D", () => {
+    mockMatchMedia(false);
+    const scheduler = installIdleScheduler();
+    const rafSpy = jest.spyOn(window, "requestAnimationFrame");
+    const ctx2d = {
+      fillStyle: "",
+      fillRect: jest.fn(),
+      createRadialGradient: jest.fn(() => ({ addColorStop: jest.fn() })),
+    };
+    HTMLCanvasElement.prototype.getContext = jest.fn().mockImplementation(
+      (kind: string) => kind === "2d" ? ctx2d : null,
+    );
+    const { container } = render(<HeroShaderCanvas />);
+    scheduler.flush();
+    expect(container.firstElementChild?.getAttribute("data-render-mode")).toBe("canvas2d");
+    expect(ctx2d.fillRect).toHaveBeenCalled();
+    expect(rafSpy).not.toHaveBeenCalled();
+  });
+
   it("inicializa el pipeline GLSL WebGL, pausa al ocultar pestaña y libera GPU al desmontar", () => {
     mockMatchMedia(false);
     const scheduler = installIdleScheduler();

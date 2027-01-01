@@ -420,7 +420,9 @@ export function HeroShaderCanvas({
         }
       };
 
-      const shouldAnimate = () => !prefersReduced && inViewport && isTabVisible && !contextLost;
+      // A CPU-only decorative fallback should not continuously repaint full-screen gradients.
+      // Keep the genuine WebGL animation on supported hardware.
+      const shouldAnimate = () => activeBackend === "webgl" && !prefersReduced && inViewport && isTabVisible && !contextLost;
 
       const updateRunState = () => {
         const nextRun = shouldAnimate();
@@ -450,7 +452,7 @@ export function HeroShaderCanvas({
       };
 
       const handlePointerMove = (event: PointerEvent) => {
-        if (prefersReduced) return;
+        if (prefersReduced || activeBackend !== "webgl") return;
         const rect = canvas.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
         targetPointer[0] = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
@@ -477,15 +479,16 @@ export function HeroShaderCanvas({
       renderFrame(0);
       updateRunState();
 
+      const redrawAfterResize = () => {
+        syncDimensions();
+        if (!running) renderFrame(0);
+      };
       const resizeObserver =
         typeof ResizeObserver !== "undefined"
-          ? new ResizeObserver(() => {
-              syncDimensions();
-              if (!running) renderFrame(0);
-            })
+          ? new ResizeObserver(redrawAfterResize)
           : null;
       if (resizeObserver) resizeObserver.observe(canvas);
-      else window.addEventListener("resize", syncDimensions, { passive: true });
+      else window.addEventListener("resize", redrawAfterResize, { passive: true });
 
       const intersectionObserver =
         typeof IntersectionObserver !== "undefined"
@@ -511,7 +514,7 @@ export function HeroShaderCanvas({
         running = false;
         window.cancelAnimationFrame(rafId);
         resizeObserver?.disconnect();
-        window.removeEventListener("resize", syncDimensions);
+        window.removeEventListener("resize", redrawAfterResize);
         intersectionObserver?.disconnect();
         document.removeEventListener("visibilitychange", handleVisibilityChange);
         window.removeEventListener("pointermove", handlePointerMove);

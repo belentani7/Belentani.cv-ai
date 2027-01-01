@@ -46,6 +46,7 @@ export default function CVStudioPage() {
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 href="/cv/preparar"
+                prefetch={false}
                 className="inline-flex min-h-11 items-center rounded-full border border-white/25 px-4 py-2 text-xs font-medium text-zinc-100 transition hover:border-white/60 hover:bg-white/10"
               >
                 Revisión antes de enviar
@@ -79,6 +80,7 @@ export default function CVStudioPage() {
             </a>
             <Link
               href="/cv/preparar"
+                prefetch={false}
               className="inline-flex min-h-12 items-center px-3 text-sm text-zinc-200 underline-offset-4 hover:text-white hover:underline"
             >
               Revisar una candidatura ya preparada ↗
